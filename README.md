@@ -30,16 +30,16 @@ conda activate RL_env
 
 To train a GermRL model:
 
-1. Prepare a YAML configuration file (see `train/LD5_training.yaml` for an example)
+1. Prepare a YAML configuration file (see `train/LD5_training.yaml` for an example of a single LD threshold)
 
-2. Run the training script (using example config provided: LD5_training.yaml):
+2. Run the training script:
 ```bash
 python train/GermRL_train.py --config train/LD5_training.yaml
 ```
 
-#### Configuration Parameters
+#### Training Parameters
 
-Key parameters in the YAML config:
+Key parameters in the YAML config for training:
 
 - `output_dir`: str. Directory for training visualizations and logs
 - `weight_output_dir`: str. Directory to save model checkpoints
@@ -53,7 +53,7 @@ Key parameters in the YAML config:
 - `target_thresh_fold`: float. Target pLDDT threshold
 - `num_traj`: int. Number of trajectories to generate per training step
 - `steps`: int. Number of steps per epoch
-- `num_updates`: int. Number of update iterations per step (default is 1)
+- `num_updates`: int. Number of update iterations per step 
 - `ref_coef`: float. Weight assigned to the KL penalty from reference policy
 - `entropy_coef`: float. Weight assigned to the entropy penalty 
 - `clip_higher`: float. Increase to upper clipping parameter
@@ -63,7 +63,7 @@ Key parameters in the YAML config:
 Paramters to control GRPO modifications:
 
 - `on_pol`: bool. True (default) to keep sampling from updating policy (2nd modification), False to sample from old policy as in default GRPO
-- `training_scheme_default`: bool. False (default) to set weight synchronization every epoch rather than every step (1st modification)
+- `training_scheme_default`: bool. False (default) to set weight synchronization every epoch rather than every step (1st modification), True to set weight synchronization every step as in default GRPO
 
 Parameters to run bounded LD objective:
 
@@ -106,23 +106,6 @@ Generation creates several output files in the specified base directory:
 - `v_calls.json`: V gene assignments
 - `j_calls.json`: J gene assignments
 - `seq_num_redo.json`: Regeneration statistics
-
-## Project Structure
-
-```
-GermRL/
-├── train/
-│   ├── GermRL_train.py          # Main training script
-│   ├── LD5_training.yaml        # Example training config
-│   └── example_output_*/        # Training outputs
-├── gen/
-│   ├── generate.py              # Sequence generation script
-│   └── policy_weights_LD5/      # Example trained weights
-├── utils.py                     # Utility functions
-├── ComputeLD.py                 # LD computation
-├── testing_cpu.sh               # CPU testing script
-└── testing.sh                   # GPU testing script
-```
 
 ## Citation
 
