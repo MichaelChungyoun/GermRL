@@ -237,4 +237,4 @@ dependencies:
       - transformers==4.48.1
       - wcwidth==0.6.0
       - zstd==1.5.7.3
-prefix: /home/lludwig2/.conda/envs/germrl
+

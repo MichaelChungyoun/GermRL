@@ -20,15 +20,13 @@ cd GermRL
 
 2. Create the conda environment using the provided environment file:
 ```bash
-conda env create -f environment.yaml
-conda activate RL_env
+mamba env creat -f environment.yaml
+conda activate germrl
 ```
-
-## Usage
 
 ### Training
 
-To train a GermRL model:
+To train ProGen2-OAS with GermRL:
 
 1. Prepare a YAML configuration file (see `train/LD5_training.yaml` for an example of a single LD threshold)
 
