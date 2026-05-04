@@ -70,7 +70,7 @@ class GRPOTrainer:
         flat_reward (float): Flat reward value.
         entropy_coef (float): Coefficient for entropy loss.
         beta (float): Weight for KL divergence from reference policy.
-        model_weights (str): Path to custom model weights.
+        model_weights (str): Path to start from custom ProGen2-OAS model weights.
         num_passk_counter (int): Counter for early stopping based on Pass@1.
         num_updates (int): Number of update iterations per step.
         clip_higher (float): Clip higher parameter.
@@ -111,9 +111,8 @@ class GRPOTrainer:
         self.bound_thresh_ld = kwargs.get("bound_thresh_ld", None)
         self.thresh_passk = kwargs.get("thresh_passk", 0.80)
         self.flat_penalty = kwargs.get("flat_penalty", -2)
-        self.flat_reward = kwargs.get("flat_reward", 1)
         self.entropy_coef = kwargs.get("entropy_coef", 0.03)
-        self.ref_coef = kwargs.get("ref_coefficient", 0.01)
+        self.ref_coef = kwargs.get("ref_coefficient", 0.04)
         self.model_weights = kwargs.get("model_weights", None)
         self.num_passk_counter = kwargs.get("num_passk_counter", None)
         self.num_updates = kwargs.get("num_updates", 1)
