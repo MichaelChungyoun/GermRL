@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForCausalLM
 import numpy as np
-from transformers import EsmForProteinFolding, AutoTokenizer
+from transformers import EsmForProteinFolding
 from GermRL.utils import extract_vj_from_anarci_txt, load_trained_progen_model, getBatchSequenceEntropy, imgt_entropy
 from GermRL.ComputeLD import findLDGermV3
 from pass_at_k import pass_at_k
@@ -142,7 +142,7 @@ class GRPOTrainer:
         logger.info("loading ESM model")
         self.ESMmodel.to(self.device)
         self.ESMmodel.esm = self.ESMmodel.esm.half()
-        logger.info("set to half")
+        logger.info("set ESM half")
         torch.backends.cuda.matmul.allow_tf32 = True
         
         self.seq_counts_j = Counter() # Track J calls across all epochs
@@ -483,9 +483,11 @@ class GRPOTrainer:
         running_passk_all_steps = []
         running_step_unique_v_all_steps = []
         running_step_unique_j_all_steps = []
-
+        running_entropy_align_step = []
+        mean_entropy_align_epoch = []  
+        mean_prefix_grafting_epoch = []
+        mean_LD_epoch = []
         mean_step_reward = 0
-
         thresh_reached_counter_passk = 0 # Pass@k early stop
 
         # Initialize ref policy from current policy at start of training
@@ -494,11 +496,6 @@ class GRPOTrainer:
         ref_model.eval()
         for param in ref_model.parameters():
             param.requires_grad = False
-        
-        running_entropy_align_step = []
-        mean_entropy_align_epoch = []  
-        mean_prefix_grafting_epoch = []
-        mean_LD_epoch = []
         
         for iteration in range(GRPO_epochs):
 
@@ -515,7 +512,7 @@ class GRPOTrainer:
             mean_prefix_grafting_step = []
             mean_LD_step = []
 
-            # Rest counter for RGT at start of each epoch
+            # Reset counter for RGT at start of each epoch
             if self.RGT:
                 self.seq_counts_v_per_epoch = Counter()
 
@@ -536,7 +533,6 @@ class GRPOTrainer:
                 trajectories = []
                 trajectory_rewards = []
                 all_advantages = []
-
                 clip_eps = self.clip_param
                 successes = 0
                 stored_v = set()
@@ -544,12 +540,8 @@ class GRPOTrainer:
                 prefix_grafting = 0
                 ld_tracker = 0
 
-                gen_traj_v = []
-                gen_traj_j = []
-
                 generated_ids_for_step = []
                 batch_prompts = random.sample(self.dataset_prompts, self.num_prompts_sample)
-
 
                 for on, prompt in enumerate(batch_prompts):
 
@@ -569,7 +561,7 @@ class GRPOTrainer:
                         # Generate trajectories with the old policy following default GRPO or modified GRPO scheme without second modification (off-policy)
                         if self.training_scheme_default or not self.on_pol:
                             logger.info("generating with old policy")
-                            gen_out = old_policy.generate(
+                            gen_out = old_policy.generate( # Using the old policy
                                 input_ids=input_ids,
                                 max_length=self.max_length,
                                 do_sample=True,
@@ -579,10 +571,11 @@ class GRPOTrainer:
                                 return_dict_in_generate=True,
                                 output_scores=True
                             )
+
                         else:
                             logger.info("generating with new policy")
                             #Generate trajectories with the new policy
-                            gen_out = policy.generate(
+                            gen_out = policy.generate( # Using the new policy
                                 input_ids=input_ids,
                                 max_length=self.max_length,
                                 do_sample=True,
@@ -592,23 +585,22 @@ class GRPOTrainer:
                                 return_dict_in_generate=True,
                                 output_scores=True
                             )
+
                         generated_ids = gen_out.sequences
                         generated_text = tokenizer.decode(generated_ids[0], skip_special_tokens=True)
 
                         if len(generated_text) > 2:
-                            generated_text = generated_text[1:-1] #remove the "1" and "2"
+                            generated_text = generated_text[1:-1] # Remove the "1" and "2" (start and stop token from ProGen generations)
 
                         logger.info(f"Finding Reward For Sequence")
 
                         if self.rewardFunc == "Fold_LV_Bound":
-                            # call reward function
+                            # Call reward function
                             reward, ld, plddt, v_call, j_call, species, prefix_distance_v, cleaned_seq = self.rewardFunctionESMBound(generated_text)
 
+                            # Track LD for succesfful trajectories
                             if ld >= 0:
                                 ld_tracker += ld
-                            
-                            gen_traj_v.append(v_call)
-                            gen_traj_j.append(j_call)
 
                             if v_call not in stored_v:
                                 stored_v.add(v_call)
@@ -622,7 +614,6 @@ class GRPOTrainer:
                                     logger.info("success")
                     
                             else:
-                                logger.info("no bound")
                                 if ld >=self.target_thresh_LD and plddt >= self.target_thresh_fold and species == "human" and prefix_distance_v < 5:
                                     successes += 1
                                     logger.info("success")
@@ -643,52 +634,43 @@ class GRPOTrainer:
                             logger.info("sequence too long, cutting")
                             generated_ids = generated_ids[:, :180]
                             
-                            
                         generated_ids_for_step.append(generated_ids)
                         trajectories.append(generated_text)
                         logger.info(f"generated trajectory: {generated_text}")
-                        trajectory_rewards.append(reward)
+                        trajectory_rewards.append(reward) # store for plotting
+                        prompt_rewards.append(reward) # store for advantage calculation
 
                         with open(self.output_dir + "/seq_counts_j.json", "w") as f:
                             json.dump(self.seq_counts_j, f, indent=4)
-
                         with open(self.output_dir + "/seq_counts_v.json", "w") as f:
                             json.dump(self.seq_counts_v, f, indent=4)
 
-                        prompt_rewards.append(reward)
-
-                    # Aggregate rewards and compute advantage
+                    # Aggregate rewards and compute advantage for each prompt
                     prompt_rewards = torch.tensor(prompt_rewards, dtype=torch.float32, device=device)
                     adv_mean, adv_std = prompt_rewards.mean(), prompt_rewards.std()
                     advantages_prompt = (prompt_rewards - adv_mean) / (adv_std + 1e-8)
                     all_advantages.append(advantages_prompt)
                 
                 all_advantages_tensor = torch.cat(all_advantages).detach() 
-                logger.info("all advantage tensor shape:")
-                logger.info(all_advantages_tensor.shape)
-                logger.info(all_advantages_tensor)
 
                 # Clean up generation outputs
                 del gen_out
-                if device == 'cuda':
-                    torch.cuda.empty_cache()
 
+                # Store for per-step and per-epoch plots
                 num_unique_v_call = len(stored_v)
                 num_uniqe_j_call = len(stored_j)
-
-                # Store for per-step plots
                 step_unique_v.append(num_unique_v_call)
                 step_unique_j.append(num_uniqe_j_call)
                 running_step_unique_v_all_steps.append(num_unique_v_call)
                 running_step_unique_j_all_steps.append(num_uniqe_j_call)
 
-                mean_prefix_grafting = prefix_grafting / (self.num_prompts_sample * self.num_traj)
-                mean_ld_tracker = ld_tracker / (self.num_prompts_sample * self.num_traj)
+                num_gen = self.num_traj * self.num_prompts_sample
+
+                mean_prefix_grafting = prefix_grafting / (num_gen)
+                mean_ld_tracker = ld_tracker / (num_gen)
 
                 mean_prefix_grafting_step.append(mean_prefix_grafting)
                 mean_LD_step.append(mean_ld_tracker)
-
-                num_gen = self.num_traj * self.num_prompts_sample
 
                 # Per-residue entropy calculation
                 aligned = getBatchSequenceEntropy(trajectories)
@@ -696,6 +678,7 @@ class GRPOTrainer:
                 running_entropy_align_step.append(mean_entropy)
                 entropy_align_step.append(mean_entropy)
 
+                
                 pass1 = pass_at_k(
                     num_total_samples_n=num_gen,
                     num_correct_samples_c=successes,
@@ -714,6 +697,7 @@ class GRPOTrainer:
                 # Convert rewards to tensor
                 trajectory_rewards = torch.tensor(trajectory_rewards, dtype=torch.float32, device=device)
                 
+                # Tracking GRPO loss and added entropy loss
                 update_loss = []
                 update_entropy_loss = []
 
@@ -734,11 +718,6 @@ class GRPOTrainer:
                     all_kls_update = []
 
                     for generated_ids in generated_ids_for_step: 
-                       
-                        if self.device == 'cuda' and self.track_gpu_memory:
-                            free_mem, total_mem = torch.cuda.mem_get_info()
-                            free_mem_gb = free_mem / 1024**3
-                            logger.info(f"Free GPU memory: {free_mem_gb:.2f} GB")
                         
                         # Remove gradient tracking from old and ref policy (not updating)
                         with torch.no_grad():
@@ -786,11 +765,7 @@ class GRPOTrainer:
                         min_tok_probs = []
 
                         logger.info("getting token probs")
-                        if self.device == 'cuda' and self.track_gpu_memory:
-                            free_mem, total_mem = torch.cuda.mem_get_info()
-                            free_mem_gb = free_mem / 1024**3
-                            logger.info(f"Free GPU memory: {free_mem_gb:.2f} GB")
-                        
+
                         for tok_prob_new, tok_prob_old in zip(prob_new_seq, prob_old_seq):
                             ratio = torch.exp(tok_prob_new - tok_prob_old)
 
@@ -855,7 +830,6 @@ class GRPOTrainer:
             mean_LD_epoch.append(np.mean(mean_LD_step))
 
             logger.info(f"=== Mean Reward for Epoch {iteration}: {mean_step_reward.item()} ===")
-            
             
             step_unique_j = np.mean(step_unique_j)
             step_unique_v = np.mean(step_unique_v)
@@ -930,11 +904,6 @@ def main():
     setup_logging(log_file)
 
     logging.info(f"STARTING with config: {config}")
-
-    logging.info(f"Torch version: {torch.__version__}")
-    logging.info(f"CUDA available:, {torch.cuda.is_available()}")
-    logging.info(f"CUDA version (torch):, {torch.version.cuda}")
-    logging.info(f"Device count:, {torch.cuda.device_count()}")
 
     # Trainer initialized from YAML
     trainer = GRPOTrainer(**config)
