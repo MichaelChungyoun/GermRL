@@ -105,8 +105,8 @@ class GRPOTrainer:
         self.poor_thresh_lv = kwargs.get("poor_thresh_lv", 0)
         self.target_thresh_fold = kwargs.get("target_thresh_fold", 0.75)
         self.device = kwargs.get("device", "cuda")
-        self.output_dir = kwargs.get("output_dir", "../output_viz")
-        self.weight_output_dir = kwargs.get("weight_output_dir", "../output_weights")
+        self.output_dir = kwargs.get("output_dir", "output_viz")
+        self.weight_output_dir = kwargs.get("weight_output_dir", "output_weights")
         self.rewardFunc = kwargs.get("reward_function", "Fold_LV_Bound")
         self.bound_thresh_ld = kwargs.get("bound_thresh_ld", None)
         self.thresh_passk = kwargs.get("thresh_passk", 0.80)
@@ -117,7 +117,7 @@ class GRPOTrainer:
         self.num_passk_counter = kwargs.get("num_passk_counter", None)
         self.num_updates = kwargs.get("num_updates", 1)
         self.clip_higher = kwargs.get("clip_higher", 0.1)
-        self.anarci_outfile = kwargs.get("anarci_outfile", "../anarci_out.txt")
+        self.anarci_outfile = kwargs.get("anarci_outfile", "anarci_out.txt")
         self.on_pol = kwargs.get("on_pol", True)
         self.dataset_prompts = kwargs.get("dataset_prompts", None) 
         self.num_prompts_sample = kwargs.get("num_prompts_sample", 5)
@@ -125,6 +125,8 @@ class GRPOTrainer:
         self.penalty_strength = kwargs.get("penalty_strength", 1)
         self.RGT = kwargs.get("RGT", False)
         self.track_gpu_memory = kwargs.get("track_gpu_memory", False)
+
+
         self.tokenizer_folding = AutoTokenizer.from_pretrained("facebook/esmfold_v1")
         self.model_folding = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=False)
         self.model_folding.to(self.device)
@@ -132,17 +134,8 @@ class GRPOTrainer:
 
         os.makedirs(self.weight_output_dir, exist_ok=True)
         os.makedirs(self.output_dir, exist_ok=True)
-
-        #if self.rewardFunc == 'AbDesign_ESMFold':
-        logger.info("prepping ESMfold")
-        self.ESMtokenizer = AutoTokenizer.from_pretrained("facebook/esmfold_v1")
-        logger.info("loading tokenizer")
-        self.ESMmodel = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=True)
-        logger.info("loading ESM model")
-        self.ESMmodel.to(self.device)
-        self.ESMmodel.esm = self.ESMmodel.esm.half()
-        logger.info("set ESM half")
-        torch.backends.cuda.matmul.allow_tf32 = True
+        with open(self.anarci_outfile, "w") as f:
+            pass
         
         self.seq_counts_j = Counter() # Track J calls across all epochs
         self.seq_counts_v = Counter() # Track V calls across all epochs 
@@ -165,6 +158,8 @@ class GRPOTrainer:
         # Tokenize the sequence
         tokenized_input = self.tokenizer_folding([cleaned_seq], return_tensors="pt", add_special_tokens=False)['input_ids']
         tokenized_input = tokenized_input.to(self.device)
+
+        logger.info("Tokenized input")
 
         with torch.no_grad():
             output = self.model_folding(tokenized_input)
@@ -544,7 +539,7 @@ class GRPOTrainer:
 
                 for on, prompt in enumerate(batch_prompts):
 
-                    logger.info(f"doing prompt: {on}, {prompt}")
+                    logger.info(f"doing prompt:{prompt}")
                     inputs = tokenizer(prompt, return_tensors="pt")
                     input_ids = inputs["input_ids"].to(device)
                     prompt_rewards = []
@@ -763,7 +758,7 @@ class GRPOTrainer:
                     for prob_new_seq, prob_old_seq, adv in zip(all_token_log_probs_new, all_token_log_probs_old, all_advantages_tensor):
                         min_tok_probs = []
 
-                        logger.info("getting token probs")
+                        #logger.info("getting token probs")
 
                         for tok_prob_new, tok_prob_old in zip(prob_new_seq, prob_old_seq):
                             ratio = torch.exp(tok_prob_new - tok_prob_old)
