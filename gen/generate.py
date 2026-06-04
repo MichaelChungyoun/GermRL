@@ -1,13 +1,15 @@
-from transformers import AutoTokenizer, AutoModelForCausalLM
+import sys
+import os
+sys.path.append(os.path.abspath(".."))
+from transformers import AutoTokenizer, AutoModelForCausalLM, EsmForProteinFolding
 import pandas as pd
-from transformers import EsmForProteinFolding, AutoTokenizer
+from huggingface_hub import hf_hub_download
 import ast
 from collections import Counter
 import subprocess
-from GermRL.utils import extract_vj_from_anarci_txt, load_trained_progen_model, RunESMFold
-from GermRL.compute_ld import findLDGermV3
+from GermRL.utils import extract_vj_from_anarci_txt, RunESMFold, load_trained_progen_model_hugging
+from GermRL.ComputeLD import findLDGermV3
 import json
-import os
 import logging
 import argparse 
 
@@ -23,7 +25,40 @@ def setup_logging(log_file: str):
     )
     logging.getLogger().addHandler(logging.StreamHandler())
 
-def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, csv_LV_Fold_name_base, json_v_calls, json_j_calls, column_name, json_v_track, json_j_track, top_p_val, logger):
+def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, csv_LV_Fold_name_base, json_v_calls, json_j_calls, column_name, json_v_track, json_j_track, top_p_val, device, anarci_path, logger):
+    """
+    Generate antibody sequences using AbLM and evaluate their germline
+    similarity, folding confidence, number of regenerations needed for improper sequences and V and J germline calls
+    before saving the resulting statistics.
+
+    For each output file, sequences are generated across a range of sampling
+    temperatures and evaluated using Levenshtein distance to germline sequences and
+    ESMFold confidence scores.
+
+    Args:
+        list_temps (list[float]): Sampling temperatures used during sequence generation.
+        max_length (int): Maximum sequence length during autoregressive generation.
+        num_gen (int): Number of sequences to generate per temperature.
+        csv_seq (list[str]): Paths to CSV files where generated sequences are saved.
+        save_json (list[str]): Paths to JSON files storing regeneration statistics.
+        weight_path (str): Hugging Face repository containing
+            policy weights, see README.
+        csv_LV_Fold_name_base (list[str]): Output CSV paths for storing LD and
+            folding score results.
+        json_v_calls (list[str]): Output JSON paths for V-gene call counts.
+        json_j_calls (list[str]): Output JSON paths for J-gene call counts.
+        column_name (str): Temperature from which generated in result CSVs.
+        json_v_track (list[str]): Output JSON paths for tracked germline V-family usage.
+        json_j_track (list[str]): Output JSON paths for tracked germline J-family usage.
+        top_p_val (float): Top-p (nucleus) sampling threshold.
+        device (str): Device used for sequence generation ("cuda").
+        anarci_path (str): Path to ANARCI germline assignment intermediate output file.
+        logger: Logger object used for progress and status messages.
+
+    Returns:
+        None
+    """
+    
     context = '1'
     tokenizer_folding = AutoTokenizer.from_pretrained("facebook/esmfold_v1")
     model_folding = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=False)
@@ -33,39 +68,59 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
     all_Fold = []
     for i in range(len(csv_seq)):
         
-        if weight_path[i] == "hugohrban/progen2-oas":
+        if weight_path == "hugohrban/progen2-oas":
             policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
             tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
         else:
-            policy, tokenizer = load_trained_progen_model(weight_path[i])
+            safetensor_weights = hf_hub_download(
+                repo_id=f"{weight_path}",
+                filename=f"model.safetensors"
+            )
+
+            policy, tokenizer = load_trained_progen_model_hugging(safetensor_weights)
 
         logger.info("Generating Sequences")
         logger.info(f"Saving to {csv_seq[i]}")
-        gen_seq_pass(list_temps, context, max_length, num_gen, csv_seq[i], save_json[i], policy, tokenizer, top_p_val, logger)
+        gen_seq_pass(list_temps, context, max_length, num_gen, csv_seq[i], save_json[i], policy, tokenizer, top_p_val, device, logger)
         
         j_seq_counts = Counter()
         v_seq_counts = Counter()
         logger.info("Finding LD and Fold")
-        addFoldLD(csv_seq[i], model_folding, tokenizer_folding, csv_LV_Fold_name_base[i], v_seq_counts, j_seq_counts, json_v_calls[i], json_j_calls[i], json_v_track[i], json_j_track[i], logger)
+        addFoldLD(csv_seq[i], model_folding, tokenizer_folding, csv_LV_Fold_name_base[i], v_seq_counts, j_seq_counts, json_v_calls[i], json_j_calls[i], json_v_track[i], json_j_track[i], device, anarci_path, logger)
         
-        LV_list, Fold_list = extract_lv_fold(csv_LV_Fold_name_base[i], column_name)
-        all_LV.append(LV_list)
-        all_Fold.append(Fold_list)
-
-def extract_lv_fold(csv_path, column_name):
-    df = pd.read_csv(csv_path)
-
-    # Convert string tuples back into Python tuples
-    tuples = df[column_name].dropna().apply(ast.literal_eval)
-
-    # Split into separate lists
-    lv_list = [lv for lv, fold in tuples]
-    fold_list = [fold for lv, fold in tuples]
-
-    return lv_list, fold_list
 
 def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
-              v_seq_call, j_seq_call, json_v_calls, json_j_calls, json_v_track, json_j_track, logger):
+              v_seq_call, j_seq_call, json_v_calls, json_j_calls, json_v_track, json_j_track, device, anarci_path):
+    
+    """
+    Compute germline similarity and folding confidence metrics for generated
+    antibody sequences.
+
+    Each generated sequence is evaluated using germline assignment, Levenshtein
+    distance to the nearest germline sequence, and ESMFold structural confidence.
+    Results are stored as paired (LD, Fold) values and germline gene usage
+    statistics are written to JSON files.
+
+    Args:
+        save_csv (str): CSV file containing generated antibody sequences.
+        model_folding: Pretrained ESMFold model used for structure prediction.
+        tokenizer_folding: Tokenizer associated with the ESMFold model.
+        csv_LV_Fold_name (str): Output CSV file containing paired (LD, Fold)
+            results.
+        v_seq_call (dict): Dictionary used to count V-gene assignments.
+        j_seq_call (dict): Dictionary used to count J-gene assignments.
+        json_v_calls (str): Output JSON file for per-column V-gene counts.
+        json_j_calls (str): Output JSON file for per-column J-gene counts.
+        json_v_track (str): Output JSON file tracking human germline V-family
+            usage.
+        json_j_track (str): Output JSON file tracking human germline J-family
+            usage.
+        device (str): Device used for ESMFold inference.
+        anarci_path (str): Path to ANARCI germline assignment output intermediate fiel.
+
+    Returns:
+        None
+    """
 
     model_folding.to(device)
 
@@ -85,9 +140,7 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
     all_lv = []
     all_fold = []
 
-
     for column in df.columns:
-        logger.info(f"processing column: {column}")
 
         # Reset per-column counts
         v_seq_call.clear()
@@ -116,7 +169,7 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
                     capture_output=True,
                 )
                 species, v_call_name, j_call_name = extract_vj_from_anarci_txt(
-                    "/home/lludwig2/main/GRPO_ProGen/anarci_out_eval.txt"
+                    anarci_path
                 )
 
                 if lv_score == -10 or species != "human":
@@ -172,15 +225,41 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
     with open(json_v_track, "w") as f:
         json.dump(V_call_track, f, indent=4)
 
-def gen_seq_pass(list_temps, context, max_length, num_gen, save_csv, save_json, policy, tokenizer, top_p_val, logger):
+def gen_seq_pass(list_temps, context, max_length, num_gen, save_csv, save_json, policy, tokenizer, top_p_val, device, logger):
 
-    device = 'cuda'
+    """
+    Generate antibody sequences across multiple sampling temperatures and save
+    the results.
+
+    Sequences are generated autoregressively using nucleus sampling. Invalid
+    sequences containing non-standard amino acid tokens or failing length
+    requirements are discarded and regenerated. Generated sequences are stored
+    in a CSV file, while regeneration counts are saved to JSON.
+
+    Args:
+        list_temps (list[float]): Sampling temperatures used during generation.
+        context (str): Initial prompt token provided to the language model ("1" for open-ended generation by default).
+        max_length (int): Maximum generated sequence length.
+        num_gen (int): Number of sequences generated per temperature.
+        save_csv (str): Output CSV file containing generated sequences.
+        save_json (str): Output JSON file containing regeneration counts.
+        policy: Autoregressive language model used for sequence generation.
+        tokenizer: Tokenizer associated with the policy model.
+        top_p_val (float): Top-p (nucleus) sampling threshold.
+        device (str): Device used for model inference ("cud").
+        logger: Logger object used for progress and status messages.
+
+    Returns:
+        None
+    """
+
+    
     policy.to(device)
 
     inputs = tokenizer(context, return_tensors="pt")
     input_ids = inputs["input_ids"].to(device)
 
-    # Write decoded sequences for this temperature as a column
+    # Write decoded sequences for a set temperature as a df column
 
     header = []
     all_gen_all_temp = []
@@ -189,14 +268,14 @@ def gen_seq_pass(list_temps, context, max_length, num_gen, save_csv, save_json, 
 
     for temp in list_temps:
         header.append(f"temp_{temp}")
-        logger.info(f"doing temp {temp}")
+        logger.info(f"Doing Temp {temp}")
 
         all_gen = []
         for gen in range(num_gen):
 
             # print every 50 generations
             if gen % 50 == 0:
-                logger.info(f"Generating sequence {gen}")
+                logger.info(f"Generating Sequence Num {gen}")
             while True:
                 gen_out = policy.generate(
                     input_ids=input_ids,
@@ -255,7 +334,7 @@ def parse_args():
         "--logger_file",
         type=str,
         required=True,
-        help="Path to model weights file"
+        help="Path to logger file for output tracking"
     )
 
     parser.add_argument(
@@ -270,21 +349,35 @@ def parse_args():
         "--num_gen",
         type=int,
         required=True,
-        help="Num Seq To Gen"
+        help="Num seq to gen"
     )
 
     parser.add_argument(
         "--max_len",
         type=int,
         default=250,
-        help="Num Seq To Gen"
+        help="Max len of generations"
     )
 
     parser.add_argument(
         "--top_p_val",
         type=float,
         default=0.9,
-        help="Num Seq To Gen"
+        help="Nucleus sampling"
+    )
+
+    parser.add_argument(
+        "--device",
+        type=str,
+        default='cuda',
+        help="Device to use"
+    )
+
+    parser.add_argument(
+        "--anarci_path",
+        type=str,
+        default='anarci_out.txt',
+        help="Intermediate outfile for ANARCI"
     )
 
 
@@ -296,8 +389,8 @@ def main():
     
     # Output destination
     base_path = args.base_path
-    weight_path = [args.model_weights]  
-    # Number to generate
+    weight_path = args.model_weights
+    
     num_gen = args.num_gen
 
     # Temperatures to generate at 
@@ -307,6 +400,8 @@ def main():
 
     # Store generated sequences
     csv_seq = [base_path + '/seq.csv']
+    os.makedirs(base_path, exist_ok=True)
+
     # Store generated sequences LD and fold
     csv_LV_Fold_name_base = [base_path + '/LV_Fold.csv']
 
@@ -321,6 +416,8 @@ def main():
 
     max_length = args.max_len
     top_p_val = args.top_p_val
+    device = args.device
+    anarci_path = args.anarci_path
 
     logger = logging.getLogger(__name__)
     setup_logging(args.logger_file)
@@ -340,6 +437,8 @@ def main():
         json_v_track,
         json_j_track,
         top_p_val,
+        device,
+        anarci_path,
         logger
     )
 
