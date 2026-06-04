@@ -1,6 +1,6 @@
 # GermRL
 
-GermRL is a reinforcement learning framework for training language models to alleviate the Germline Bias in autoregressive antibody language models. It implements a custom GRPO (Generalized Reward-based Policy Optimization) algorithm tailored for antibody sequence generation.
+GermRL is a reinforcement learning framework to alleviate the Germline Bias in autoregressive antibody language models. It implements a custom GRPO (Generalized Reward-based Policy Optimization) algorithm where prompts begin from the start token.
 
 ## Features
 
