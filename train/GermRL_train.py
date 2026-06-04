@@ -112,7 +112,7 @@ class GRPOTrainer:
         self.thresh_passk = kwargs.get("thresh_passk", 0.80)
         self.flat_penalty = kwargs.get("flat_penalty", -2)
         self.entropy_coef = kwargs.get("entropy_coef", 0.03)
-        self.ref_coef = kwargs.get("ref_coefficient", 0.04)
+        self.ref_coef = kwargs.get("ref_coef", 0.04)
         self.model_weights = kwargs.get("model_weights", None)
         self.num_passk_counter = kwargs.get("num_passk_counter", None)
         self.num_updates = kwargs.get("num_updates", 1)
