@@ -1,0 +1,30 @@
+# General
+device: "cuda"
+output_dir: "outputs_testing/example_output_viz_bound"
+weight_output_dir: "/scratch4/jgray21/lludwig010/test_output_weight_bound"
+anarci_outfile: "anarci_out.txt"
+
+# ProGen2-OAS params
+lr: 0.00001 # learning rate
+t: 1 # ProGen2-OAS temperature
+p: 0.9 # ProGen2-OAS nucleus sampling 
+
+# GRPO params
+GRPO_epochs: 100
+clip_higher: 0.1 # Asymmetric clipping on upper bound
+num_traj: 12 # Number of trajectories to sample for a step
+steps: 5 # Number of steps in an epoch
+num_updates: 1 # Number of updates per step
+entropy_coef: 0.03
+ref_coef: 0.04
+
+#GermRL params
+target_thresh_LD: 15 # LD threshold to reach
+target_thresh_fold: 0.7 # Upper fold threshold where max reward applied
+dataset_prompts: ["1"] # Staring from <start> token only
+num_prompts_sample: 1 # Only one prompt to sample per step
+training_scheme_default: False # Whether to use default or modified GRPO
+bound_thresh_ld: 25 # Include the bound modification for upper LD bound
+RGT: True
+
+
