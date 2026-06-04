@@ -10,21 +10,19 @@ GermRL is a reinforcement learning framework for training language models to all
 
 ## Installation
 
-### Environment Setup
-
 1. Clone the repository:
 ```bash
 git clone https://github.com/yourusername/GermRL.git
 cd GermRL
 ```
 
-2. Create the conda environment using the provided environment file:
+2. Create the conda environment using the provided environment file (mamba recommended):
 ```bash
 mamba env creat -f environment.yaml
 conda activate germrl
 ```
 
-### Training
+## Training
 
 To train ProGen2-OAS with GermRL:
 
@@ -60,17 +58,14 @@ Key parameters in the YAML config for training:
 
 Paramters to control GRPO modifications:
 
-- `on_pol`: bool. True (default) to keep sampling from updating policy (2nd modification), False to sample from old policy as in default GRPO
-- `training_scheme_default`: bool. False (default) to set weight synchronization every epoch rather than every step (1st modification), True to set weight synchronization every step as in default GRPO
+- `training_scheme_default`: bool. False (default) sets weight synchronization every epoch rather than every step (1st modification) and sample exclusively from updating policy (2nd modification)
 
 Parameters to run bounded LD objective:
 
 - `bound_thresh_ld`: int. Upper LD threshold bound 
 - `RGT`: bool. Set to True to apply RGT reward
 
-All other parameters described in `GermRL_train`
-
-### Generation
+## Generation
 
 To generate antibody sequences using a trained model:
 
@@ -88,7 +83,7 @@ python gen/generate.py \
 #### Generation Parameters
 
 - `--base_path`: str. Output directory for generated sequences and analysis
-- `--model_weights`: str. Path to trained model weights or "hugohrban/progen2-oas" for base model
+- `--model_weights`: str. Path to model weights. Trained model weights under "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas".
 - `--logger_file`: str. Path to log file
 - `--temps`: float. Temperatures for generation (multiple allowed)
 - `--num_gen`: int. Number of sequences to generate
