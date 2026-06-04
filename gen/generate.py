@@ -64,20 +64,24 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
     model_folding = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=False)
     model_folding.to('cuda')
 
-    all_LV = []
-    all_Fold = []
+    policy = AutoModelForCausalLM.from_pretrained(weight_path, trust_remote_code=True) 
+    tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
+
+    '''
+    if weight_path == "hugohrban/progen2-oas":
+        policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
+        tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
+    else:
+        safetensor_weights = hf_hub_download(
+            repo_id=f"{weight_path}",
+            filename=f"model.safetensors"
+        )
+
+        policy, tokenizer = load_trained_progen_model_hugging(safetensor_weights)
+    '''
+    
     for i in range(len(csv_seq)):
         
-        if weight_path == "hugohrban/progen2-oas":
-            policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
-            tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
-        else:
-            safetensor_weights = hf_hub_download(
-                repo_id=f"{weight_path}",
-                filename=f"model.safetensors"
-            )
-
-            policy, tokenizer = load_trained_progen_model_hugging(safetensor_weights)
 
         logger.info("Generating Sequences")
         logger.info(f"Saving to {csv_seq[i]}")
@@ -86,8 +90,8 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
         j_seq_counts = Counter()
         v_seq_counts = Counter()
         logger.info("Finding LD and Fold")
-        addFoldLD(csv_seq[i], model_folding, tokenizer_folding, csv_LV_Fold_name_base[i], v_seq_counts, j_seq_counts, json_v_calls[i], json_j_calls[i], json_v_track[i], json_j_track[i], device, anarci_path, logger)
-        
+        addFoldLD(csv_seq[i], model_folding, tokenizer_folding, csv_LV_Fold_name_base[i], v_seq_counts, j_seq_counts, json_v_calls[i], json_j_calls[i], json_v_track[i], json_j_track[i], device, anarci_path)
+        logger.info(f"Saving to {csv_LV_Fold_name_base[i]}")
 
 def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
               v_seq_call, j_seq_call, json_v_calls, json_j_calls, json_v_track, json_j_track, device, anarci_path):
