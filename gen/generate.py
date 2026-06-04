@@ -66,19 +66,6 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
 
     policy = AutoModelForCausalLM.from_pretrained(weight_path, trust_remote_code=True) 
     tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
-
-    '''
-    if weight_path == "hugohrban/progen2-oas":
-        policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
-        tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
-    else:
-        safetensor_weights = hf_hub_download(
-            repo_id=f"{weight_path}",
-            filename=f"model.safetensors"
-        )
-
-        policy, tokenizer = load_trained_progen_model_hugging(safetensor_weights)
-    '''
     
     for i in range(len(csv_seq)):
         

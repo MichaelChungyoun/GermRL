@@ -71,13 +71,14 @@ To generate antibody sequences using a trained model:
 
 ```bash
 python gen/generate.py \
-    --base_path output/directory \
-    --model_weights path/to/model/weights \
-    --logger_file logs/generation.log \
+    --base_path outputs/example_output_gen_viz \
+    --model_weights "lludwig2/GermRL-LD5-LD15" \
+    --logger_file outputs/gen_logs/generation.log \
     --temps 1.0 \
-    --num_gen 1000 \
+    --num_gen 20 \
     --max_len 250 \
-    --top_p_val 0.9
+    --top_p_val 0.9 \
+    --anarci_path anarci_out.txt
 ```
 
 #### Generation Parameters
@@ -89,6 +90,7 @@ python gen/generate.py \
 - `--num_gen`: int. Number of sequences to generate
 - `--max_len`: int. Maximum sequence length
 - `--top_p_val`: float. Top-p sampling parameter
+- `--anarci_path` : str. Path for intermediate file containing ANARCI results
 
 ### Output Files
 
