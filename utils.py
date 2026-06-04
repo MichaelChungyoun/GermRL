@@ -23,8 +23,6 @@ def load_trained_progen_model_hugging(safetensors_path):
     tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
     policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
     
-    #safetensors_path = f"{weight_dir_path}/model.safetensors"
-    
     state_dict = {}
     with safe_open(safetensors_path, framework="pt", device="cpu") as f:
         for key in f.keys():
