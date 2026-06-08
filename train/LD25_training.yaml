@@ -1,7 +1,7 @@
 # General
 device: "cuda"
 output_dir: "outputs_testing/example_output_viz"
-weight_output_dir: "/scratch4/jgray21/lludwig010/test_output_weight"
+weight_output_dir: "outputs/outputs_testing_weights/example_weights"
 anarci_outfile: "anarci_out.txt"
 
 # ProGen2-OAS params
@@ -18,7 +18,7 @@ num_updates: 1 # Number of updates per step
 entropy_coef: 0.03
 ref_coef: 0.04
 
-#GermRL params
+# GermRL params
 target_thresh_LD: 25 # LD threshold to reach
 target_thresh_fold: 0.7 # Upper fold threshold where max reward applied
 dataset_prompts: ["1"] # Staring from <start> token only

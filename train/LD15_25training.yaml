@@ -1,7 +1,7 @@
 # General
 device: "cuda"
-output_dir: "outputs_testing/example_output_viz_bound"
-weight_output_dir: "/scratch4/jgray21/lludwig010/test_output_weight_bound"
+output_dir: "outputs/outputs_testing/example_output_viz_bound"
+weight_output_dir: "outputs/outputs_testing_weights/example_weights_bound"
 anarci_outfile: "anarci_out.txt"
 
 # ProGen2-OAS params
@@ -26,5 +26,6 @@ num_prompts_sample: 1 # Only one prompt to sample per step
 training_scheme_default: False # Whether to use default or modified GRPO
 bound_thresh_ld: 25 # Include the bound modification for upper LD bound
 RGT: True
+model_weights: "lludwig2/GermRL-LD15-LD25"
 
 
