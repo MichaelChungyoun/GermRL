@@ -6,7 +6,7 @@ import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForCausalLM
 import numpy as np
 from transformers import EsmForProteinFolding
-from GermRL.utils import extract_vj_from_anarci_txt, load_trained_progen_model, getBatchSequenceEntropy, imgt_entropy
+from GermRL.utils import extract_vj_from_anarci_txt, getBatchSequenceEntropy, imgt_entropy
 from GermRL.ComputeLD import findLDGermV3
 from pass_at_k import pass_at_k
 import logging
@@ -61,7 +61,7 @@ class GRPOTrainer:
         poor_thresh_lv (float): Poor threshold for LD score, by default set to 0.
         target_thresh_fold (float): Target threshold for folding score.
         device (str): Device for computation.
-        output_dir (str): Directory for output files and plots vizualizing training.
+        output_dir (str): Directory for output files and plots visualizing training.
         weight_output_dir (str): Directory for saving model weights.
         rewardFunc (str): Reward function type.
         bound_thresh_ld (float): Upper bound for LD in bounded objective.
@@ -70,7 +70,7 @@ class GRPOTrainer:
         flat_reward (float): Flat reward value.
         entropy_coef (float): Coefficient for entropy loss.
         beta (float): Weight for KL divergence from reference policy.
-        model_weights (str): Path to start from custom ProGen2-OAS model weights.
+        model_weights (str): Path to start from custom ProGen2-OAS model weights. Use output "policy_weights" folder.
         num_passk_counter (int): Counter for early stopping based on Pass@1.
         num_updates (int): Number of update iterations per step.
         clip_higher (float): Clip higher parameter.
@@ -189,7 +189,8 @@ class GRPOTrainer:
         """
         Compute the reward for a generated antibody sequence based on LD and folding stability.
         The reward combines Levenshtein distance (LD) and pLDDT folding score, with penalties
-        for invalid sequences or non-human germline assignments.
+        for invalid sequences or non-human germline assignments. Reward function supports single 
+        and bound threshold objectives. 
 
         Args:
             cleaned_seq (str): The generated antibody trajectory.
@@ -266,7 +267,7 @@ class GRPOTrainer:
 
             else:
                 if lv_score < self.poor_thresh_lv:
-                    logger.info(f"Target tresh lv: {self.target_thresh_LD}")
+                    logger.info(f"Target thresh LD: {self.target_thresh_LD}")
                     logger.info(f"Severely penalizing for low lv score")
                     lv_score = (1 - (lv_score/self.target_thresh_LD)) * -1
                 
@@ -277,7 +278,7 @@ class GRPOTrainer:
                         if lv_score > self.bound_thresh_ld:
 
                             if lv_score > self.bound_thresh_ld+10:
-                                logger.info("severely penalizing for being above bound")
+                                logger.info("Severely penalizing for being above bound")
                                 lv_score = self.flat_penalty
                             else:
                                 # Linear penalty the farther above the bound, the more penalized, with a cap at 10 above the bound where it becomes a flat penalty
@@ -455,7 +456,8 @@ class GRPOTrainer:
         tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
         if self.model_weights:
             logger.info("loading custom weights")
-            policy, _ = load_trained_progen_model(self.model_weights)
+            #policy, _ = load_trained_progen_model(self.model_weights)
+            policy = AutoModelForCausalLM.from_pretrained(self.model_weights, trust_remote_code=True) 
         else:
             logger.info("loading default weights")
             policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True) 
@@ -833,7 +835,7 @@ class GRPOTrainer:
             step_passk = np.mean(step_passk)
             if self.num_passk_counter and step_passk >= self.thresh_passk:
                 thresh_reached_counter_passk += 1
-                logger.info(f"Pass@1 Treshold Counter: {thresh_reached_counter_passk}")
+                logger.info(f"Pass@1 Threshold Counter: {thresh_reached_counter_passk}")
             
             mean_passk_iteration.append(step_passk)
             logger.info(f"Mean Pass@1 for Epoch {iteration}: {step_passk}")

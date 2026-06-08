@@ -98,8 +98,9 @@ def find_human_gl_v(aa_seq):
         aa_seq (str): The antibody amino acid sequence.
 
     Returns:
-        pd.Series: Series with v gene, aligned v gene, antibody sequence algined to v gene, antibody sequence LD, prefix distance from v gene.
-                   Values are None if no match found.
+        pd.Series: Series with V gene call, aligned V gene sequence, aligned antibody subsequence,
+                   Levenshtein distance for V, and prefix distance from the V germline if available.
+                   Values are None if no match is found.
     """
 
     try:
@@ -132,8 +133,9 @@ def find_human_gl_j(aa_seq):
         aa_seq (str): The antibody amino acid sequence.
 
     Returns:
-        pd.Series: Series with j gene, aligned j gene, antibody sequence algined to j gene, antibody sequence LD.
-                   Values are None if no match found.
+        pd.Series: Series with J gene call, aligned J gene sequence, aligned antibody subsequence,
+                   Levenshtein distance for J, and prefix distance from the J germline if available.
+                   Values are None if no match is found.
     """
     try:
         chain = Chain(aa_seq, 'imgt')

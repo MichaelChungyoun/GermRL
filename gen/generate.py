@@ -7,7 +7,7 @@ from huggingface_hub import hf_hub_download
 import ast
 from collections import Counter
 import subprocess
-from GermRL.utils import extract_vj_from_anarci_txt, RunESMFold, load_trained_progen_model_hugging
+from GermRL.utils import extract_vj_from_anarci_txt, RunESMFold
 from GermRL.ComputeLD import findLDGermV3
 import json
 import logging
@@ -51,7 +51,7 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
         json_v_track (list[str]): Output JSON paths for tracked germline V-family usage.
         json_j_track (list[str]): Output JSON paths for tracked germline J-family usage.
         top_p_val (float): Top-p (nucleus) sampling threshold.
-        device (str): Device used for sequence generation ("cuda").
+        device (str): Device used for sequence generation (for example, "cuda" or "cpu").
         anarci_path (str): Path to ANARCI germline assignment intermediate output file.
         logger: Logger object used for progress and status messages.
 
@@ -62,9 +62,9 @@ def generate(list_temps, max_length, num_gen, csv_seq, save_json, weight_path, c
     context = '1'
     tokenizer_folding = AutoTokenizer.from_pretrained("facebook/esmfold_v1")
     model_folding = EsmForProteinFolding.from_pretrained("facebook/esmfold_v1", low_cpu_mem_usage=False)
-    model_folding.to('cuda')
+    model_folding.to(device)
 
-    policy = AutoModelForCausalLM.from_pretrained(weight_path, trust_remote_code=True) 
+    policy = AutoModelForCausalLM.from_pretrained(weight_path, trust_remote_code=True)
     tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
     
     for i in range(len(csv_seq)):
@@ -107,7 +107,7 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
         json_j_track (str): Output JSON file tracking human germline J-family
             usage.
         device (str): Device used for ESMFold inference.
-        anarci_path (str): Path to ANARCI germline assignment output intermediate fiel.
+        anarci_path (str): Path to ANARCI germline assignment output intermediate file.
 
     Returns:
         None
@@ -117,7 +117,6 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
 
     df = pd.read_csv(save_csv)
     labels = list(df.columns)
-    device = 'cuda'
     
     # Germline gene name tracking
     V_call_track = {}
@@ -156,7 +155,7 @@ def addFoldLD(save_csv, model_folding, tokenizer_folding, csv_LV_Fold_name,
                 j_seq_call[j_call] += 1
 
                 subprocess.run(
-                    ["ANARCI", "-i", cleaned_seq, "--outfile", "/home/lludwig2/main/GRPO_ProGen/anarci_out_eval.txt", "--assign_germline"],
+                    ["ANARCI", "-i", cleaned_seq, "--outfile", anarci_path, "--assign_germline"],
                     capture_output=True,
                 )
                 species, v_call_name, j_call_name = extract_vj_from_anarci_txt(
@@ -237,7 +236,7 @@ def gen_seq_pass(list_temps, context, max_length, num_gen, save_csv, save_json, 
         policy: Autoregressive language model used for sequence generation.
         tokenizer: Tokenizer associated with the policy model.
         top_p_val (float): Top-p (nucleus) sampling threshold.
-        device (str): Device used for model inference ("cud").
+        device (str): Device used for model inference ("cuda" or "cpu").
         logger: Logger object used for progress and status messages.
 
     Returns:
@@ -278,7 +277,7 @@ def gen_seq_pass(list_temps, context, max_length, num_gen, save_csv, save_json, 
                     return_dict_in_generate=True,
                     output_scores=True
                 )
-                # store outputs in csv file where ach column is a different temperature
+                # store outputs in csv file where each column is a different temperature
                 sequences = gen_out.sequences
                 
                 decoded_sequence = tokenizer.decode(sequences[0], skip_special_tokens=True)
@@ -340,7 +339,7 @@ def parse_args():
         "--num_gen",
         type=int,
         required=True,
-        help="Num seq to gen"
+        help="Number of sequences to generate"
     )
 
     parser.add_argument(
@@ -354,7 +353,7 @@ def parse_args():
         "--top_p_val",
         type=float,
         default=0.9,
-        help="Nucleus sampling"
+        help="Top-p nucleus sampling probability"
     )
 
     parser.add_argument(
