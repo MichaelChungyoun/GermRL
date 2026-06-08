@@ -2,15 +2,11 @@
 
 GermRL is a reinforcement learning framework to alleviate the Germline Bias in autoregressive antibody language models. It implements a custom GRPO (Generalized Reward-based Policy Optimization) algorithm where prompts begin from the start token.
 
-## Features
-
-- **GRPO Training**: Modified implementation of GRPO for antibody sequence optimization
-- **Reward System**: Levenshtein distance (single and bounded threshold) and ESMFold pLDDT
-- **ProGen2-OAS Base Model**: Built on top of the ProGen2-OAS antibody language model
 
 ## Installation
 
 1. Clone the repository:
+
 ```bash
 git clone https://github.com/yourusername/GermRL.git
 cd GermRL
@@ -18,15 +14,18 @@ cd GermRL
 
 2. Create the conda environment using the provided environment file (mamba recommended):
 ```bash
-mamba env creat -f environment.yaml
+mamba env create -f environment.yaml
 conda activate germrl
 ```
 
 ## Training
 
-To train ProGen2-OAS with GermRL:
+Use one of the example YAML files in `train/` as a starting point. Recommended examples:
 
-1. Prepare a YAML configuration file (see `train/LD25_training.yaml` for an example of a single LD threshold and `train/LD15_25training.yaml` for an example of a bounded LD threshold objective)
+- `train/LD25_training.yaml` for single LD threshold
+- `train/LD15_25training.yaml` for bound LD threshold
+
+Run training with the configuration file:
 
 2. Run the training script:
 ```bash
@@ -67,7 +66,7 @@ Parameters to run bounded LD objective:
 
 ## Generation
 
-Generate antibody sequences using a trained model. ProGen2-RL trained model weights available on Hugging Face "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas").
+Generate antibody sequences using a trained model. ProGen2-RL model weights available on Hugging Face "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas".
 
 ```bash
 python gen/generate.py \
