@@ -1,6 +1,7 @@
 # GermRL
 
-GermRL is a reinforcement learning framework to alleviate the Germline Bias in autoregressive antibody language models. It implements a custom GRPO (Generalized Reward-based Policy Optimization) algorithm where prompts begin from the start token.
+GermRL is a reinforcement learning framework to alleviate the Germline Bias in autoregressive antibody language models. It implements a custom GRPO (Generalized Reward-based Policy Optimization) algorithm where prompts begin from the start token. 
+Repository implementation supports training and inference from the Hugging Face ProGen2-OAS implementation by [Hrbáň et al.](https://ieeexplore.ieee.org/document/10821712), adapted from [Nijkamp et al.](https://www.cell.com/cell-systems/fulltext/S2405-4712(23)00272-7).
 
 
 ## Installation
@@ -100,5 +101,4 @@ Generation creates several output files in the specified base directory:
 - `v_calls.json`: V gene assignments
 - `j_calls.json`: J gene assignments
 - `seq_num_redo.json`: Regeneration statistics
-
 
