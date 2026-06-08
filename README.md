@@ -67,7 +67,7 @@ Parameters to run bounded LD objective:
 
 ## Generation
 
-Generate antibody sequences using a trained model. ProGen2-RL model weights available on Hugging Face "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas".
+Generate antibody sequences using a trained model. ProGen2-RL model weights available on [Hugging Face](https://huggingface.co/lludwig2/models) (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas".
 
 ```bash
 python gen/generate.py \
