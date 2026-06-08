@@ -109,11 +109,3 @@ If you use GermRL in your research, please cite:
 ```
 [Your citation information here]
 ```
-
-## License
-
-[Your license information here]
-
-## Contact
-
-[Your contact information here]
