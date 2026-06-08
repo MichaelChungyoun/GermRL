@@ -101,10 +101,4 @@ Generation creates several output files in the specified base directory:
 - `j_calls.json`: J gene assignments
 - `seq_num_redo.json`: Regeneration statistics
 
-## Citation
 
-If you use GermRL in your research, please cite:
-
-```
-[Your citation information here]
-```
