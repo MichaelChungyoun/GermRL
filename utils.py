@@ -1,36 +1,11 @@
 import math
-import pandas as pd
+from collections import Counter, defaultdict
+
+import torch
 from anarci import anarci
 from safetensors import safe_open
-import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
-import pandas as pd
-from transformers.models.esm.openfold_utils.protein import to_pdb, Protein as OFProtein
-from collections import defaultdict, Counter
 
-
-def load_trained_progen_model_hugging(safetensors_path):
-    """
-    Load a trained ProGen model from safetensors weights.
-
-    Args:
-        weight_dir_path (str): Directory containing the model.safetensors file.
-
-    Returns:
-        tuple: (policy, tokenizer) where policy is the loaded model and tokenizer is the tokenizer.
-    """
-    """Load ProGen model with custom trained weights"""
-    tokenizer = AutoTokenizer.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
-    policy = AutoModelForCausalLM.from_pretrained("hugohrban/progen2-oas", trust_remote_code=True)
-    
-    state_dict = {}
-    with safe_open(safetensors_path, framework="pt", device="cpu") as f:
-        for key in f.keys():
-            state_dict[key] = f.get_tensor(key)
-    
-    policy.load_state_dict(state_dict, strict=True)
-
-    return policy, tokenizer
 
 def extract_vj_from_anarci_txt(filepath):
     """
@@ -65,12 +40,12 @@ def extract_vj_from_anarci_txt(filepath):
 
 def RunESMFold(cleaned_seq, tokenizer, folding_model, device):
     """
-    Run ESMFold to predict the structure and compute mean pLDDT score for a protein sequence.
+    Run ESMFold inference and compute the mean pLDDT confidence score.
 
     Args:
         cleaned_seq (str): The amino acid sequence.
-        tokenizer (AutoTokenizer): Tokenizer for ESMFold.
-        folding_model (EsmForProteinFolding): The ESMFold model.
+        tokenizer: The ESMFold tokenizer.
+        folding_model: The ESMFold model.
         device (str): Device to run on ('cuda' or 'cpu').
 
     Returns:
@@ -90,9 +65,6 @@ def RunESMFold(cleaned_seq, tokenizer, folding_model, device):
     plddt_scores = output.plddt[0].mean()
         
     return plddt_scores.cpu().numpy()
-
-
-    return policy, tokenizer
 
 def make_blank_numbered_sequence(N):
     """
