@@ -26,7 +26,7 @@ conda activate germrl
 
 To train ProGen2-OAS with GermRL:
 
-1. Prepare a YAML configuration file (see `train/LD5_training.yaml` for an example of a single LD threshold)
+1. Prepare a YAML configuration file (see `train/LD25_training.yaml` for an example of a single LD threshold and `train/LD15_25training.yaml` for an example of a bounded LD threshold objective)
 
 2. Run the training script:
 ```bash
@@ -58,7 +58,7 @@ Key parameters in the YAML config for training:
 
 Paramters to control GRPO modifications:
 
-- `training_scheme_default`: bool. False (default) sets weight synchronization every epoch rather than every step (1st modification) and sample exclusively from updating policy (2nd modification)
+- `training_scheme_default`: bool. False (default) sets weight synchronization every epoch rather than every step (1st modification) and sample exclusively from updating policy (2nd modification). Set to True to exclude GRPO modifications.
 
 Parameters to run bounded LD objective:
 
@@ -67,7 +67,7 @@ Parameters to run bounded LD objective:
 
 ## Generation
 
-To generate antibody sequences using a trained model:
+Generate antibody sequences using a trained model. ProGen2-RL trained model weights available on Hugging Face "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas").
 
 ```bash
 python gen/generate.py \
@@ -84,7 +84,7 @@ python gen/generate.py \
 #### Generation Parameters
 
 - `--base_path`: str. Output directory for generated sequences and analysis
-- `--model_weights`: str. Path to model weights. Trained model weights under "https://huggingface.co/lludwig2/models" (Example: "lludwig2/GermRL-LD5"). For base model use "hugohrban/progen2-oas".
+- `--model_weights`: str. Path to model weights.
 - `--logger_file`: str. Path to log file
 - `--temps`: float. Temperatures for generation (multiple allowed)
 - `--num_gen`: int. Number of sequences to generate
