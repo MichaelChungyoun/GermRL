@@ -100,5 +100,5 @@ Generation creates several output files in the specified base directory:
 - `LV_Fold.csv`: Sequences with LD and folding scores
 - `v_calls.json`: V gene assignments
 - `j_calls.json`: J gene assignments
-- `seq_num_redo.json`: Regeneration statistics
+- `seq_num_redo.json`: Regeneration statistics for improper generations
 
