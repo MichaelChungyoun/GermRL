@@ -3,12 +3,15 @@ Plot longitudinal Levenshtein distance from germline for CH505 heavy chain
 repertoires across timepoints.
 
 Reads OAS CSV.gz files (with JSON metadata header), computes LD between
-sequence and germline alignments (V+J), and produces a box-and-whisker plot.
+sequence and germline alignments (V+J), and produces a multi-panel figure:
+  1. Overall box-and-whisker by timepoint
+  2. By timepoint, split by V-gene family (IGHV1–IGHV6)
 """
 
 import json
 import os
 import pandas as pd
+import numpy as np
 import Levenshtein
 import matplotlib.pyplot as plt
 import matplotlib
@@ -17,11 +20,29 @@ matplotlib.use("Agg")
 
 DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 COLS_NEEDED = [
+    "v_call",
     "v_sequence_alignment_aa",
     "v_germline_alignment_aa",
     "j_sequence_alignment_aa",
     "j_germline_alignment_aa",
 ]
+
+BOXPLOT_KW = dict(
+    patch_artist=True,
+    showfliers=True,
+    flierprops=dict(marker=".", markersize=2, alpha=0.3),
+    medianprops=dict(color="black", linewidth=1.5),
+)
+
+FAMILY_COLORS = {
+    "IGHV1": "#1b9e77",
+    "IGHV2": "#d95f02",
+    "IGHV3": "#7570b3",
+    "IGHV4": "#e7298a",
+    "IGHV5": "#66a61e",
+    "IGHV6": "#e6ab02",
+    "IGHV7": "#a6761d",
+}
 
 
 def read_oas_csv(filepath):
@@ -32,12 +53,10 @@ def read_oas_csv(filepath):
     return metadata, df
 
 
-def compute_ld(row):
+def compute_ld_row(row):
     """Levenshtein distance: V-region + J-region (sequence vs germline)."""
-    v_seq = row["v_sequence_alignment_aa"]
-    v_gl = row["v_germline_alignment_aa"]
-    j_seq = row["j_sequence_alignment_aa"]
-    j_gl = row["j_germline_alignment_aa"]
+    v_seq, v_gl = row["v_sequence_alignment_aa"], row["v_germline_alignment_aa"]
+    j_seq, j_gl = row["j_sequence_alignment_aa"], row["j_germline_alignment_aa"]
 
     ld_v = Levenshtein.distance(v_seq, v_gl) if isinstance(v_seq, str) and isinstance(v_gl, str) else None
     ld_j = Levenshtein.distance(j_seq, j_gl) if isinstance(j_seq, str) and isinstance(j_gl, str) else None
@@ -47,54 +66,78 @@ def compute_ld(row):
     return None
 
 
-def main():
+def load_all_data():
+    """Load all files, return a DataFrame with columns: week, v_family, ld_sum."""
     files = sorted(f for f in os.listdir(DATA_DIR) if f.endswith(".csv.gz"))
-
-    records = []  # list of (timepoint_week_int, ld_sum)
+    records = []
 
     for f in files:
         filepath = os.path.join(DATA_DIR, f)
         metadata, df = read_oas_csv(filepath)
-        timepoint = metadata["Longitudinal"]  # e.g. "Week-6"
+        timepoint = metadata["Longitudinal"]
         week_num = int(timepoint.split("-")[1])
 
-        ld_values = df.apply(compute_ld, axis=1)
-        for ld in ld_values.dropna():
-            records.append({"week": week_num, "ld_sum": ld})
+        df["ld_sum"] = df.apply(compute_ld_row, axis=1)
+        df = df.dropna(subset=["ld_sum", "v_call"])
+        df["week"] = week_num
+        df["v_family"] = df["v_call"].str.split("-").str[0].str.split("*").str[0].str.split("/").str[0]
 
-        print(f"  {f}: {timepoint}, {len(ld_values.dropna())}/{len(df)} sequences scored")
+        records.append(df[["week", "v_family", "ld_sum"]])
+        print(f"  {f}: {timepoint}, {len(df)} sequences scored")
 
-    result_df = pd.DataFrame(records)
-    print(f"\nTotal sequences scored: {len(result_df)}")
+    result = pd.concat(records, ignore_index=True)
+    print(f"\nTotal sequences scored: {len(result)}")
+    return result
 
-    # Sort timepoints chronologically
-    weeks_sorted = sorted(result_df["week"].unique())
+
+def plot_overall(ax, df, weeks_sorted):
+    """Row 1: overall box-and-whisker by timepoint."""
+    data = [df.loc[df["week"] == w, "ld_sum"].values for w in weeks_sorted]
     labels = [f"Week {w}" for w in weeks_sorted]
 
-    # Prepare data for boxplot: list of arrays, one per timepoint
-    data_by_week = [result_df.loc[result_df["week"] == w, "ld_sum"].values for w in weeks_sorted]
-
-    # Plot
-    fig, ax = plt.subplots(figsize=(14, 6))
-    bp = ax.boxplot(
-        data_by_week,
-        tick_labels=labels,
-        patch_artist=True,
-        showfliers=True,
-        flierprops=dict(marker=".", markersize=2, alpha=0.3),
-        medianprops=dict(color="black", linewidth=1.5),
-    )
-
+    bp = ax.boxplot(data, tick_labels=labels, **BOXPLOT_KW)
     for patch in bp["boxes"]:
         patch.set_facecolor("#6BAED6")
         patch.set_alpha(0.7)
 
-    ax.set_xlabel("Timepoint", fontsize=12)
-    ax.set_ylabel("Levenshtein Distance from Germline (V+J, AA)", fontsize=12)
-    ax.set_title("CH505 Heavy Chain — Longitudinal Germline Distance", fontsize=14)
-    plt.xticks(rotation=45, ha="right")
-    plt.tight_layout()
+    ax.set_ylabel("LD from Germline (V+J, AA)")
+    ax.set_title("CH505 Heavy Chain — Overall Longitudinal Germline Distance", fontsize=13)
+    ax.tick_params(axis="x", rotation=45)
 
+
+def plot_single_family(ax, df, weeks_sorted, family, color):
+    """One row: box-and-whisker for a single V-gene family across timepoints."""
+    data = []
+    labels = []
+    for w in weeks_sorted:
+        vals = df.loc[(df["week"] == w) & (df["v_family"] == family), "ld_sum"].values
+        data.append(vals if len(vals) > 0 else np.array([]))
+        labels.append(f"Week {w}")
+
+    bp = ax.boxplot(data, tick_labels=labels, **BOXPLOT_KW)
+    for patch in bp["boxes"]:
+        patch.set_facecolor(color)
+        patch.set_alpha(0.7)
+
+    ax.set_ylabel("LD (V+J, AA)")
+    ax.set_title(f"{family}", fontsize=12, loc="left", fontweight="bold")
+    ax.tick_params(axis="x", rotation=45)
+
+
+def main():
+    df = load_all_data()
+
+    weeks_sorted = sorted(df["week"].unique())
+    families_sorted = sorted(df["v_family"].unique())
+
+    n_rows = 1 + len(families_sorted)
+    fig, axes = plt.subplots(n_rows, 1, figsize=(16, 5 * n_rows))
+
+    plot_overall(axes[0], df, weeks_sorted)
+    for i, fam in enumerate(families_sorted):
+        plot_single_family(axes[1 + i], df, weeks_sorted, fam, FAMILY_COLORS[fam])
+
+    plt.tight_layout()
     out_path = os.path.join(DATA_DIR, "ch505_longitudinal_ld.png")
     fig.savefig(out_path, dpi=200)
     print(f"\nPlot saved to {out_path}")
