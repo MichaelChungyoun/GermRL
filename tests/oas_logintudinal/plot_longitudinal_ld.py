@@ -90,6 +90,15 @@ def load_all_data():
     return result
 
 
+def annotate_medians(ax, bp):
+    """Add median value text to the right of each box."""
+    for median_line in bp["medians"]:
+        x_right = median_line.get_xdata()[1]
+        median_val = median_line.get_ydata()[0]
+        ax.text(x_right + 0.1, median_val, f"{median_val:.1f}",
+                va="center", ha="left", fontsize=6, color="black")
+
+
 def plot_overall(ax, df, weeks_sorted):
     """Row 1: overall box-and-whisker by timepoint."""
     data = [df.loc[df["week"] == w, "ld_sum"].values for w in weeks_sorted]
@@ -99,6 +108,7 @@ def plot_overall(ax, df, weeks_sorted):
     for patch in bp["boxes"]:
         patch.set_facecolor("#6BAED6")
         patch.set_alpha(0.7)
+    annotate_medians(ax, bp)
 
     ax.set_ylabel("LD from Germline (V+J, AA)")
     ax.set_title("CH505 Heavy Chain — Overall Longitudinal Germline Distance", fontsize=13)
@@ -118,6 +128,7 @@ def plot_single_family(ax, df, weeks_sorted, family, color):
     for patch in bp["boxes"]:
         patch.set_facecolor(color)
         patch.set_alpha(0.7)
+    annotate_medians(ax, bp)
 
     ax.set_ylabel("LD (V+J, AA)")
     ax.set_title(f"{family}", fontsize=12, loc="left", fontweight="bold")
