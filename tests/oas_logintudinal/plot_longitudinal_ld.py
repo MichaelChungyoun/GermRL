@@ -90,13 +90,26 @@ def load_all_data():
     return result
 
 
-def annotate_medians(ax, bp):
-    """Add median value text to the right of each box."""
-    for median_line in bp["medians"]:
+def _fmt_count(n):
+    """Format count: 1232 -> '1.2K', 1_500_000 -> '1.5M', 83 -> '83'."""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}K"
+    return str(n)
+
+
+def annotate_boxes(ax, bp, data):
+    """Add n= and median= text to the right of each box."""
+    for median_line, vals in zip(bp["medians"], data):
         x_right = median_line.get_xdata()[1]
         median_val = median_line.get_ydata()[0]
-        ax.text(x_right + 0.1, median_val, f"{median_val:.1f}",
-                va="center", ha="left", fontsize=6, color="black")
+        n = len(vals)
+        if n == 0:
+            continue
+        label = f"n={_fmt_count(n)}\nmed={median_val:.1f}"
+        ax.text(x_right + 0.1, median_val, label,
+                va="center", ha="left", fontsize=5, color="black")
 
 
 def plot_overall(ax, df, weeks_sorted):
@@ -108,7 +121,7 @@ def plot_overall(ax, df, weeks_sorted):
     for patch in bp["boxes"]:
         patch.set_facecolor("#6BAED6")
         patch.set_alpha(0.7)
-    annotate_medians(ax, bp)
+    annotate_boxes(ax, bp, data)
 
     ax.set_ylabel("LD from Germline (V+J, AA)")
     ax.set_title("CH505 Heavy Chain — Overall Longitudinal Germline Distance", fontsize=13)
@@ -128,7 +141,7 @@ def plot_single_family(ax, df, weeks_sorted, family, color):
     for patch in bp["boxes"]:
         patch.set_facecolor(color)
         patch.set_alpha(0.7)
-    annotate_medians(ax, bp)
+    annotate_boxes(ax, bp, data)
 
     ax.set_ylabel("LD (V+J, AA)")
     ax.set_title(f"{family}", fontsize=12, loc="left", fontweight="bold")
